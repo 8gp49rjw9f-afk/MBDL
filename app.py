@@ -39,9 +39,19 @@ from pages.infos_dialog import InfosDialog
 # REGLAGE DE LA COLONNE DE GAUCHE
 # =========================================
 
+# Largeur de toute la colonne de gauche
+COLONNE_LARGEUR = 230
+
 LISTE_HAUT = 18
 
-LISTE_HAUTEUR = 550
+LISTE_HAUTEUR = 530
+
+# Espace entre les sections du menu (avant BUDGETS,
+# avant CALCULATRICES, avant MON DOSSIER)
+ESPACE_SECTION = 26
+
+# Espace entre les boutons de la colonne
+ESPACE_BOUTONS = 6
 
 BOUTON_BAS = 20
 
@@ -49,9 +59,6 @@ BOUTON_BAS = 20
 BOUTON_LARGEUR = 200
 
 BOUTON_HAUTEUR = 28
-
-# Espace entre les quatre boutons et l'interrupteur
-ESPACE_AVANT_TOGGLE = 14
 
 
 class MainWindow(QMainWindow):
@@ -86,7 +93,6 @@ class MainWindow(QMainWindow):
         # =========================
 
         self.menu = QListWidget()
-        self.menu.setFixedWidth(230)
 
         self.menu.setFixedHeight(
             LISTE_HAUTEUR
@@ -186,13 +192,17 @@ class MainWindow(QMainWindow):
 
 
         # =========================
+        # RESSORT
+        # =========================
+        # Place au-dessus des boutons : ils restent groupes
+        # en bas de la colonne, sans ecart entre eux.
+
+        colonne.addStretch(1)
+
+
+        # =========================
         # BOUTONS SOUS LA LISTE
         # =========================
-
-        colonne.addSpacing(
-            16
-        )
-
 
         self.bouton_exporter = QPushButton(
             "Exporter les données"
@@ -210,12 +220,21 @@ class MainWindow(QMainWindow):
             "Effacer toutes les données"
         )
 
+        self.bouton_infos = QPushButton(
+            "Infos"
+        )
+
+        self.bouton_infos.clicked.connect(
+            self.ouvrir_infos
+        )
+
 
         for bouton in (
             self.bouton_exporter,
             self.bouton_importer,
             self.bouton_nip,
-            self.bouton_effacer
+            self.bouton_effacer,
+            self.bouton_infos
         ):
 
             bouton.setFixedSize(
@@ -229,15 +248,14 @@ class MainWindow(QMainWindow):
                 Qt.AlignHCenter
             )
 
+            colonne.addSpacing(
+                ESPACE_BOUTONS
+            )
+
 
         # =========================
-        # INTERRUPTEUR « AVANT PLAN »
+        # INTERRUPTEUR « FENETRE PRIORITAIRE »
         # =========================
-
-        colonne.addSpacing(
-            ESPACE_AVANT_TOGGLE
-        )
-
 
         ligne_avant_plan = QHBoxLayout()
 
@@ -248,7 +266,7 @@ class MainWindow(QMainWindow):
         ligne_avant_plan.addStretch()
 
         self.label_avant_plan = QLabel(
-            "Avant plan"
+            "Fenêtre Prioritaire"
         )
 
         self.label_avant_plan.setCursor(
@@ -280,39 +298,31 @@ class MainWindow(QMainWindow):
         )
 
 
-        # =========================
-        # ESPACE PUIS BOUTON INFOS
-        # =========================
-
-        colonne.addStretch(1)
-
-
-        self.bouton_infos = QPushButton(
-            "Infos"
-        )
-
-        self.bouton_infos.setFixedSize(
-            BOUTON_LARGEUR,
-            BOUTON_HAUTEUR
-        )
-
-        self.bouton_infos.clicked.connect(
-            self.ouvrir_infos
-        )
-
-        colonne.addWidget(
-            self.bouton_infos,
-            0,
-            Qt.AlignHCenter
-        )
-
-
         colonne.addSpacing(
             BOUTON_BAS
         )
 
 
-        layout.addLayout(colonne)
+        # =========================
+        # CONTENEUR DE LA COLONNE
+        # =========================
+        # Sans largeur fixe, la colonne prend toute la bande
+        # que le layout horizontal veut bien lui donner et les
+        # boutons se centrent dans la fenetre au lieu du menu.
+
+        gauche = QWidget()
+
+        gauche.setFixedWidth(
+            COLONNE_LARGEUR
+        )
+
+        gauche.setLayout(
+            colonne
+        )
+
+        layout.addWidget(
+            gauche
+        )
 
 
         # =========================
@@ -456,7 +466,7 @@ class MainWindow(QMainWindow):
 
 
     # =========================
-    # INTERRUPTEUR AVANT PLAN
+    # INTERRUPTEUR FENETRE PRIORITAIRE
     # =========================
 
     def changer_avant_plan(self, etat):
@@ -527,7 +537,9 @@ class MainWindow(QMainWindow):
 
         item = QListWidgetItem("")
         item.setFlags(Qt.NoItemFlags)
-        item.setSizeHint(QSize(0, 40))
+        item.setSizeHint(
+            QSize(0, ESPACE_SECTION)
+        )
         self.menu.addItem(item)
 
 
