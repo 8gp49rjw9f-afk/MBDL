@@ -92,7 +92,7 @@ class InfosDialog(QDialog):
         # =========================
 
         version = QLabel(
-            "version 1.41"
+            "version 1.42"
         )
 
         version.setStyleSheet(
@@ -157,6 +157,7 @@ class InfosDialog(QDialog):
 
         modifications = QLabel(
             """
+• Fenêtre Prioritaire
 • Modifications colonne des onglets
 • Modifications fenêtre Login
 • Modification du GUI
