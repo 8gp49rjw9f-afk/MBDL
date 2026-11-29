@@ -5,7 +5,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QListWidget,
     QListWidgetItem,
+    QLabel,
     QPushButton,
+    QCheckBox,
     QStackedWidget
 )
 
@@ -39,7 +41,7 @@ from pages.infos_dialog import InfosDialog
 
 LISTE_HAUT = 18
 
-LISTE_HAUTEUR = 575
+LISTE_HAUTEUR = 550
 
 BOUTON_BAS = 20
 
@@ -47,6 +49,9 @@ BOUTON_BAS = 20
 BOUTON_LARGEUR = 200
 
 BOUTON_HAUTEUR = 28
+
+# Espace entre les quatre boutons et l'interrupteur
+ESPACE_AVANT_TOGGLE = 14
 
 
 class MainWindow(QMainWindow):
@@ -226,6 +231,56 @@ class MainWindow(QMainWindow):
 
 
         # =========================
+        # INTERRUPTEUR « AVANT PLAN »
+        # =========================
+
+        colonne.addSpacing(
+            ESPACE_AVANT_TOGGLE
+        )
+
+
+        ligne_avant_plan = QHBoxLayout()
+
+        ligne_avant_plan.setContentsMargins(0, 0, 0, 0)
+
+        ligne_avant_plan.setSpacing(8)
+
+        ligne_avant_plan.addStretch()
+
+        self.label_avant_plan = QLabel(
+            "Avant plan"
+        )
+
+        self.label_avant_plan.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        ligne_avant_plan.addWidget(
+            self.label_avant_plan
+        )
+
+        self.case_avant_plan = QCheckBox()
+
+        self.case_avant_plan.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        self.case_avant_plan.stateChanged.connect(
+            self.changer_avant_plan
+        )
+
+        ligne_avant_plan.addWidget(
+            self.case_avant_plan
+        )
+
+        ligne_avant_plan.addStretch()
+
+        colonne.addLayout(
+            ligne_avant_plan
+        )
+
+
+        # =========================
         # ESPACE PUIS BOUTON INFOS
         # =========================
 
@@ -397,6 +452,35 @@ class MainWindow(QMainWindow):
 
         # Ouverture sur Entrées
         self.menu.setCurrentRow(1)
+
+
+
+    # =========================
+    # INTERRUPTEUR AVANT PLAN
+    # =========================
+
+    def changer_avant_plan(self, etat):
+
+        """
+        Ajoute ou retire le drapeau WindowStaysOnTopHint.
+
+        Modifier les drapeaux d'une fenetre deja affichee
+        la fait disparaitre : il faut la reafficher.
+        """
+
+        if self.case_avant_plan.isChecked():
+
+            self.setWindowFlags(
+                self.windowFlags() | Qt.WindowStaysOnTopHint
+            )
+
+        else:
+
+            self.setWindowFlags(
+                self.windowFlags() & ~Qt.WindowStaysOnTopHint
+            )
+
+        self.show()
 
 
 
