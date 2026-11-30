@@ -6,13 +6,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
     QLabel,
-    QLineEdit,
     QTableWidget,
     QTableWidgetItem,
     QMessageBox,
-    QHeaderView,
-    QFrame,
-    QAbstractItemView
+    QHeaderView
 )
 
 from PySide6.QtCore import Qt
@@ -28,6 +25,9 @@ from pages.placement_dialog import (
 from pages.separateur_dialog import SeparateurDialog
 
 
+# Colonne de la valeur actuelle, modifiable directement
+COLONNE_VALEUR = 6
+
 
 class PlacementsPage(QWidget):
 
@@ -35,9 +35,7 @@ class PlacementsPage(QWidget):
 
         super().__init__()
 
-
         layout = QVBoxLayout()
-
 
         # =========================
         # TITRE
@@ -55,18 +53,15 @@ class PlacementsPage(QWidget):
             titre
         )
 
-
         # =========================
         # TABLEAU
         # =========================
 
         self.table = QTableWidget()
 
-
         self.table.setColumnCount(
             11
         )
-
 
         self.table.setHorizontalHeaderLabels(
             [
@@ -84,10 +79,7 @@ class PlacementsPage(QWidget):
             ]
         )
 
-
-
         header = self.table.horizontalHeader()
-
 
         header.setSectionResizeMode(
             0,
@@ -114,7 +106,6 @@ class PlacementsPage(QWidget):
             QHeaderView.Stretch
         )
 
-
         for i in range(5, 11):
 
             header.setSectionResizeMode(
@@ -122,23 +113,19 @@ class PlacementsPage(QWidget):
                 QHeaderView.ResizeToContents
             )
 
-
         self.table.setAlternatingRowColors(
             False
         )
 
-
         layout.addWidget(
             self.table
         )
-
 
         # =========================
         # BOUTONS AJOUT
         # =========================
 
         boutons_ajout = QHBoxLayout()
-
 
         bouton = QPushButton(
             "+ Ajouter un placement"
@@ -148,7 +135,6 @@ class PlacementsPage(QWidget):
             self.ouvrir_dialog
         )
 
-
         bouton_separateur = QPushButton(
             "+ Ajouter un séparateur"
         )
@@ -156,7 +142,6 @@ class PlacementsPage(QWidget):
         bouton_separateur.clicked.connect(
             self.ouvrir_dialog_separateur
         )
-
 
         boutons_ajout.addWidget(
             bouton
@@ -166,11 +151,9 @@ class PlacementsPage(QWidget):
             bouton_separateur
         )
 
-
         layout.addLayout(
             boutons_ajout
         )
-
 
         # =========================
         # TOTAUX
@@ -185,51 +168,17 @@ class PlacementsPage(QWidget):
         layout.addWidget(self.total_initial)
         layout.addWidget(self.total)
 
-
         self.setLayout(
             layout
         )
 
+        # Reference du/des montants par identifiant, pour
+        # recalculer les colonnes sans relire la base.
+        self.montants = {}
 
-        self.table.blockSignals(True)
         self.table.cellChanged.connect(self.valeur_modifiee)
-        self.table.blockSignals(False)
+
         self.charger()
-
-
-
-    def valeur_modifiee(
-        self,
-        row,
-        column
-    ):
-
-        if column != 6:
-            return
-
-        item = self.table.item(row, column)
-        if item is None:
-            return
-
-        nouvelle_valeur = self.convertir(item.text())
-
-        conn = get_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT id FROM placements ORDER BY position, id")
-        lignes = cursor.fetchall()
-
-        if row < len(lignes):
-            cursor.execute(
-                "UPDATE placements SET valeur_actuelle = ? WHERE id = ?",
-                (nouvelle_valeur, lignes[row][0])
-            )
-            conn.commit()
-
-        conn.close()
-        self.charger()
-
-
 
     # =========================
     # FORMAT MONTANT
@@ -254,8 +203,6 @@ class PlacementsPage(QWidget):
 
             return "0,00 $"
 
-
-
     # =========================
     # CONVERSION
     # =========================
@@ -279,8 +226,6 @@ class PlacementsPage(QWidget):
 
             return 0
 
-
-
     # =========================
     # AJOUT
     # =========================
@@ -291,14 +236,11 @@ class PlacementsPage(QWidget):
 
         dialog = PlacementDialog()
 
-
         if dialog.exec():
-
 
             conn = get_connection()
 
             cursor = conn.cursor()
-
 
             if dialog.aucune_date_fin.isChecked():
 
@@ -310,7 +252,6 @@ class PlacementsPage(QWidget):
                     "yyyy-MM-dd"
                 )
 
-
             cursor.execute(
                 """
                 SELECT COUNT(*)
@@ -319,9 +260,7 @@ class PlacementsPage(QWidget):
                 """
             )
 
-
             position = cursor.fetchone()[0]
-
 
             cursor.execute(
                 """
@@ -369,15 +308,11 @@ class PlacementsPage(QWidget):
                 )
             )
 
-
             conn.commit()
 
             conn.close()
 
-
             self.charger()
-
-
 
     # =========================
     # AJOUT SEPARATEUR
@@ -389,14 +324,11 @@ class PlacementsPage(QWidget):
 
         dialog = SeparateurDialog()
 
-
         if dialog.exec():
-
 
             conn = get_connection()
 
             cursor = conn.cursor()
-
 
             cursor.execute(
                 """
@@ -406,9 +338,7 @@ class PlacementsPage(QWidget):
                 """
             )
 
-
             position = cursor.fetchone()[0]
-
 
             cursor.execute(
                 """
@@ -431,15 +361,11 @@ class PlacementsPage(QWidget):
                 )
             )
 
-
             conn.commit()
 
             conn.close()
 
-
             self.charger()
-
-
 
     # =========================
     # CHARGEMENT
@@ -453,16 +379,13 @@ class PlacementsPage(QWidget):
             True
         )
 
-
         annee = str(
             datetime.now().year
         )
 
-
         conn = get_connection()
 
         cursor = conn.cursor()
-
 
         cursor.execute(
             """
@@ -485,44 +408,29 @@ class PlacementsPage(QWidget):
             """
         )
 
-
         placements = cursor.fetchall()
-
 
         conn.close()
 
-
-        self.table.blockSignals(True)
-
         self.table.clearSpans()
-
 
         self.table.setRowCount(
             0
         )
 
+        self.montants = {}
 
         total = 0
 
         total_initial = 0
 
-        self.total_reer_annee = 0
-
-        self.total_celi_annee = 0
-
-        self.total_annee = 0
-
-
         for placement in placements:
 
-
             row = self.table.rowCount()
-
 
             self.table.insertRow(
                 row
             )
-
 
             (
                 identifiant,
@@ -538,9 +446,7 @@ class PlacementsPage(QWidget):
 
             ) = placement
 
-
             if est_separateur:
-
 
                 self.table.setSpan(
                     row,
@@ -549,16 +455,13 @@ class PlacementsPage(QWidget):
                     10
                 )
 
-
                 item = QTableWidgetItem(
                     nom
                 )
 
-
                 item.setTextAlignment(
                     Qt.AlignCenter
                 )
-
 
                 item.setBackground(
                     QColor(
@@ -567,7 +470,6 @@ class PlacementsPage(QWidget):
                         210
                     )
                 )
-
 
                 police = QFont()
 
@@ -579,11 +481,9 @@ class PlacementsPage(QWidget):
                     police
                 )
 
-
                 item.setFlags(
                     Qt.ItemIsEnabled
                 )
-
 
                 self.table.setItem(
                     row,
@@ -591,21 +491,17 @@ class PlacementsPage(QWidget):
                     item
                 )
 
-
                 self.creer_actions(
                     row,
                     identifiant
                 )
-
 
                 self.table.setRowHeight(
                     row,
                     22
                 )
 
-
                 continue
-
 
             initial = initial or 0
 
@@ -615,116 +511,38 @@ class PlacementsPage(QWidget):
 
             type_ligne = type_ligne or "Autre"
 
+            # On garde les montants pour pouvoir recalculer
+            # les colonnes sans relire la base.
+            self.montants[identifiant] = {
+                "initial": initial,
+                "actuel": actuel,
+                "maximum": maximum
+            }
 
             total += actuel
 
             total_initial += initial
 
-
-            if str(date1 or "").startswith(annee):
-
-
-                self.total_annee += initial
-
-
-                if type_ligne == "REER":
-
-                    self.total_reer_annee += initial
-
-
-                elif type_ligne == "CELI":
-
-                    self.total_celi_annee += initial
-
-
-            profit = 0
-
-
-            if initial > 0:
-
-                profit = (
-                    actuel - initial
-                ) / initial * 100
-
-
-            progression = 0
-
-
-            if maximum > initial:
-
-                progression = (
-                    (actuel - initial) / (maximum - initial)
-                ) * 100
-
-
-                if progression < 0:
-
-                    progression = 0
-
-
-                if progression > 100:
-
-                    progression = 100
-
-
-            if date2:
-
-                texte_date_fin = date2
-
-            else:
-
-                texte_date_fin = "aucune"
-
-
-            if maximum > 0:
-
-                texte_maximum = self.formater_montant(
-                    maximum
-                )
-
-            else:
-
-                texte_maximum = "aucun"
-
-
             valeurs = [
-
                 type_ligne,
-
                 date1 or "",
-
-                texte_date_fin,
-
+                date2 if date2 else "aucune",
                 institution,
-
                 nom,
-
-                self.formater_montant(
-                    initial
-                ),
-
-                self.formater_montant(
-                    actuel
-                ),
-
-                texte_maximum,
-
-                f"{progression:.2f} %",
-
-                f"{profit:.2f} %"
-
+                self.formater_montant(initial),
+                self.formater_montant(actuel),
+                self.formater_montant(maximum) if maximum > 0 else "aucun",
+                self.texte_progression(initial, actuel, maximum),
+                self.texte_profit(initial, actuel)
             ]
 
-
             for colonne, valeur in enumerate(valeurs):
-
 
                 item = QTableWidgetItem(
                     valeur
                 )
 
-
-                if colonne != 6:
+                if colonne != COLONNE_VALEUR:
 
                     item.setFlags(
                         Qt.ItemIsEnabled
@@ -740,7 +558,6 @@ class PlacementsPage(QWidget):
                         "Valeur modifiable directement"
                     )
 
-
                 if colonne == 2 and not date2:
 
                     item.setBackground(
@@ -750,7 +567,6 @@ class PlacementsPage(QWidget):
                             235
                         )
                     )
-
 
                 if colonne == 7 and maximum <= 0:
 
@@ -762,39 +578,77 @@ class PlacementsPage(QWidget):
                         )
                     )
 
-
                 self.table.setItem(
                     row,
                     colonne,
                     item
                 )
 
-
             self.creer_actions(
                 row,
                 identifiant
             )
 
-
-        self.table.blockSignals(False)
-
+        self.table.blockSignals(
+            False
+        )
 
         self.total_initial.setText(
             f"Total des montants initiaux : {self.formater_montant(total_initial)}"
         )
 
-
         self.total.setText(
             f"Total des montants actuels : {self.formater_montant(total)}"
         )
 
+    # =========================
+    # CALCULS AFFICHES
+    # =========================
 
-        self.table.blockSignals(
-            False
-        )
+    def texte_profit(
+        self,
+        initial,
+        actuel
+    ):
 
+        profit = 0
 
+        if initial > 0:
 
+            profit = (
+                actuel - initial
+            ) / initial * 100
+
+        return f"{profit:.2f} %"
+
+    def texte_progression(
+        self,
+        initial,
+        actuel,
+        maximum
+    ):
+
+        progression = 0
+
+        if maximum > initial:
+
+            progression = (
+                (actuel - initial) / (maximum - initial)
+            ) * 100
+
+            if progression < 0:
+
+                progression = 0
+
+            if progression > 100:
+
+                progression = 100
+
+        else:
+
+            return "—"
+
+        return f"{progression:.2f} %"
 
     # =========================
     # ACTIONS
@@ -808,9 +662,7 @@ class PlacementsPage(QWidget):
 
         actions = QWidget()
 
-
         actions_layout = QHBoxLayout()
-
 
         actions_layout.setContentsMargins(
             0,
@@ -818,7 +670,6 @@ class PlacementsPage(QWidget):
             0,
             0
         )
-
 
         monter = QPushButton(
             "↑"
@@ -835,7 +686,6 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         descendre = QPushButton(
             "↓"
         )
@@ -850,7 +700,6 @@ class PlacementsPage(QWidget):
                 identifiant
             )
         )
-
 
         modifier = QPushButton(
             "Edit"
@@ -867,7 +716,6 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         supprimer = QPushButton(
             "X"
         )
@@ -882,7 +730,6 @@ class PlacementsPage(QWidget):
                 identifiant
             )
         )
-
 
         actions_layout.addWidget(
             monter
@@ -900,118 +747,15 @@ class PlacementsPage(QWidget):
             supprimer
         )
 
-
         actions.setLayout(
             actions_layout
         )
-
 
         self.table.setCellWidget(
             row,
             10,
             actions
         )
-
-
-
-
-    def sauvegarder_plafonds(
-        self
-    ):
-
-        conn = get_connection()
-
-        cursor = conn.cursor()
-
-
-        cursor.execute(
-            """
-            UPDATE plafonds
-
-            SET reer_possible = ?,
-            celi_possible = ?
-
-            WHERE id = 1
-            """,
-
-            (
-                self.convertir(
-                    self.reer_maximum.champ.text()
-                ),
-
-                self.convertir(
-                    self.celi_maximum.champ.text()
-                )
-            )
-        )
-
-
-        conn.commit()
-
-        conn.close()
-
-
-
-    def afficher_totaux(
-        self
-    ):
-
-        reer_maximum = self.convertir(
-            self.reer_maximum.champ.text()
-        )
-
-
-        celi_maximum = self.convertir(
-            self.celi_maximum.champ.text()
-        )
-
-
-        vert = "font-size:16px;font-weight:bold;color:#1b7f2e;"
-
-        rouge = "font-size:16px;font-weight:bold;color:#c02020;"
-
-
-        self.reer_annee.setText(
-            f"REER Total durant l'année courante : {self.formater_montant(self.total_reer_annee)}"
-        )
-
-
-        if self.total_reer_annee > reer_maximum:
-
-            self.reer_annee.setStyleSheet(
-                rouge
-            )
-
-        else:
-
-            self.reer_annee.setStyleSheet(
-                vert
-            )
-
-
-        self.celi_annee.setText(
-            f"CELI Total durant l'année courante : {self.formater_montant(self.total_celi_annee)}"
-        )
-
-
-        if self.total_celi_annee > celi_maximum:
-
-            self.celi_annee.setStyleSheet(
-                rouge
-            )
-
-        else:
-
-            self.celi_annee.setStyleSheet(
-                vert
-            )
-
-
-        self.placements_annee.setText(
-            f"Placements totaux durant l'année courante : {self.formater_montant(self.total_annee)}"
-        )
-
-
 
     # =========================
     # MODIFICATION VALEUR ACTUELLE
@@ -1023,73 +767,205 @@ class PlacementsPage(QWidget):
         column
     ):
 
-        if column != 6:
+        if column != COLONNE_VALEUR:
 
             return
-
 
         item = self.table.item(
             row,
             column
         )
 
-
         if item is None:
 
             return
-
 
         nouvelle_valeur = self.convertir(
             item.text()
         )
 
+        # Retrouver l'identifiant de la ligne.
+        # Le tableau peut contenir des separateurs :
+        # on se fie a la position reelle, pas a l'index.
+        identifiant = self.identifiant_ligne(
+            row
+        )
+
+        if identifiant is None:
+
+            return
 
         conn = get_connection()
 
         cursor = conn.cursor()
 
-
         cursor.execute(
             """
-            SELECT id
+            UPDATE placements
 
-            FROM placements
+            SET valeur_actuelle = ?
 
-            ORDER BY position, id
-            """
+            WHERE id = ?
+            """,
+            (
+                nouvelle_valeur,
+                identifiant
+            )
         )
 
-
-        lignes = cursor.fetchall()
-
-
-        if row < len(lignes):
-
-
-            cursor.execute(
-                """
-                UPDATE placements
-
-                SET valeur_actuelle = ?
-
-                WHERE id = ?
-                """,
-                (
-                    nouvelle_valeur,
-                    lignes[row][0]
-                )
-            )
-
-
-            conn.commit()
-
+        conn.commit()
 
         conn.close()
 
+        self.montants[identifiant]["actuel"] = nouvelle_valeur
 
-        self.charger()
+        # Mise a jour sur place : pas de rechargement du
+        # tableau, la saisie reste fluide.
+        self.rafraichir_ligne(
+            row,
+            identifiant
+        )
 
+        self.rafraichir_totaux()
 
+    # =========================
+    # IDENTIFIANT D'UNE LIGNE
+    # =========================
+
+    def identifiant_ligne(
+        self,
+        row
+    ):
+
+        """
+        Retrouve l'identifiant a partir des montants
+        enregistres pour la ligne. Les tables placees dans
+        la colonne Actions portent l'identifiant dans leur
+        premiere propriete nommee.
+        """
+
+        widget = self.table.cellWidget(
+            row,
+            10
+        )
+
+        if widget is None:
+
+            return None
+
+        boutons = widget.findChildren(
+            QPushButton
+        )
+
+        for bouton in boutons:
+
+            identifiant = bouton.property(
+                "identifiant"
+            )
+
+            if identifiant is not None:
+
+                return identifiant
+
+        return None
+
+    # =========================
+    # RAFRAICHISSEMENT D'UNE LIGNE
+    # =========================
+
+    def rafraichir_ligne(
+        self,
+        row,
+        identifiant
+    ):
+
+        montants = self.montants.get(
+            identifiant
+        )
+
+        if montants is None:
+
+            return
+
+        initial = montants["initial"]
+
+        actuel = montants["actuel"]
+
+        maximum = montants["maximum"]
+
+        self.table.blockSignals(
+            True
+        )
+
+        item = self.table.item(
+            row,
+            COLONNE_VALEUR
+        )
+
+        if item is not None:
+
+            item.setText(
+                self.formater_montant(actuel)
+            )
+
+        item_progression = self.table.item(
+            row,
+            8
+        )
+
+        if item_progression is not None:
+
+            item_progression.setText(
+                self.texte_progression(
+                    initial,
+                    actuel,
+                    maximum
+                )
+            )
+
+        item_profit = self.table.item(
+            row,
+            9
+        )
+
+        if item_profit is not None:
+
+            item_profit.setText(
+                self.texte_profit(
+                    initial,
+                    actuel
+                )
+            )
+
+        self.table.blockSignals(
+            False
+        )
+
+    # =========================
+    # RAFRAICHISSEMENT DES TOTAUX
+    # =========================
+
+    def rafraichir_totaux(
+        self
+    ):
+
+        total = 0
+
+        total_initial = 0
+
+        for montants in self.montants.values():
+
+            total += montants["actuel"]
+
+            total_initial += montants["initial"]
+
+        self.total_initial.setText(
+            f"Total des montants initiaux : {self.formater_montant(total_initial)}"
+        )
+
+        self.total.setText(
+            f"Total des montants actuels : {self.formater_montant(total)}"
+        )
 
     # =========================
     # MONTER
@@ -1104,7 +980,6 @@ class PlacementsPage(QWidget):
 
         cursor = conn.cursor()
 
-
         cursor.execute(
             """
             SELECT position
@@ -1118,9 +993,7 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         actuel = cursor.fetchone()
-
 
         if actuel is None:
 
@@ -1128,16 +1001,13 @@ class PlacementsPage(QWidget):
 
             return
 
-
         position = actuel[0]
-
 
         if position <= 0:
 
             conn.close()
 
             return
-
 
         cursor.execute(
             """
@@ -1152,7 +1022,6 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         cursor.execute(
             """
             UPDATE placements
@@ -1167,15 +1036,11 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         conn.commit()
 
         conn.close()
 
-
         self.charger()
-
-
 
     # =========================
     # DESCENDRE
@@ -1190,7 +1055,6 @@ class PlacementsPage(QWidget):
 
         cursor = conn.cursor()
 
-
         cursor.execute(
             """
             SELECT position
@@ -1204,9 +1068,7 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         actuel = cursor.fetchone()
-
 
         if actuel is None:
 
@@ -1214,9 +1076,7 @@ class PlacementsPage(QWidget):
 
             return
 
-
         position = actuel[0]
-
 
         cursor.execute(
             """
@@ -1226,16 +1086,13 @@ class PlacementsPage(QWidget):
             """
         )
 
-
         nombre = cursor.fetchone()[0]
-
 
         if position >= nombre - 1:
 
             conn.close()
 
             return
-
 
         cursor.execute(
             """
@@ -1249,7 +1106,6 @@ class PlacementsPage(QWidget):
                 position + 1,
             )
         )
-
 
         cursor.execute(
             """
@@ -1265,15 +1121,11 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         conn.commit()
 
         conn.close()
 
-
         self.charger()
-
-
 
     # =========================
     # MODIFIER
@@ -1287,7 +1139,6 @@ class PlacementsPage(QWidget):
         conn = get_connection()
 
         cursor = conn.cursor()
-
 
         cursor.execute(
             """
@@ -1313,33 +1164,25 @@ class PlacementsPage(QWidget):
             )
         )
 
-
         placement = cursor.fetchone()
 
-
         conn.close()
-
 
         if placement is None:
 
             return
 
-
         if placement[9]:
-
 
             dialog = SeparateurDialog(
                 placement[5]
             )
 
-
             if dialog.exec():
-
 
                 conn = get_connection()
 
                 cursor = conn.cursor()
-
 
                 cursor.execute(
                     """
@@ -1355,31 +1198,24 @@ class PlacementsPage(QWidget):
                     )
                 )
 
-
                 conn.commit()
 
                 conn.close()
 
-
                 self.charger()
 
-
             return
-
 
         dialog = PlacementEditDialog(
             placement,
             self
         )
 
-
         if dialog.exec():
-
 
             conn = get_connection()
 
             cursor = conn.cursor()
-
 
             if dialog.aucune_date_fin.isChecked():
 
@@ -1390,7 +1226,6 @@ class PlacementsPage(QWidget):
                 date_fin = dialog.date_fin.date().toString(
                     "yyyy-MM-dd"
                 )
-
 
             cursor.execute(
                 """
@@ -1444,15 +1279,11 @@ class PlacementsPage(QWidget):
                 )
             )
 
-
             conn.commit()
 
             conn.close()
 
-
             self.charger()
-
-
 
     # =========================
     # SUPPRIMER
@@ -1469,14 +1300,11 @@ class PlacementsPage(QWidget):
             "Supprimer cette ligne ?"
         )
 
-
         if confirmation == QMessageBox.Yes:
-
 
             conn = get_connection()
 
             cursor = conn.cursor()
-
 
             cursor.execute(
                 """
@@ -1489,18 +1317,13 @@ class PlacementsPage(QWidget):
                 )
             )
 
-
             conn.commit()
 
             conn.close()
 
-
             self.reorganiser_positions()
 
-
             self.charger()
-
-
 
     # =========================
     # REORGANISER POSITIONS
@@ -1514,7 +1337,6 @@ class PlacementsPage(QWidget):
 
         cursor = conn.cursor()
 
-
         cursor.execute(
             """
             SELECT id
@@ -1525,9 +1347,7 @@ class PlacementsPage(QWidget):
             """
         )
 
-
         lignes = cursor.fetchall()
-
 
         for index, ligne in enumerate(lignes):
 
@@ -1544,7 +1364,6 @@ class PlacementsPage(QWidget):
                     ligne[0]
                 )
             )
-
 
         conn.commit()
 

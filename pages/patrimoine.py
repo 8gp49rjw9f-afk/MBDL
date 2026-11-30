@@ -18,6 +18,10 @@ from pages.patrimoine_dialog import PatrimoineDialog, PatrimoineEditDialog
 from pages.separateur_dialog import SeparateurDialog
 
 
+# Colonne du montant, modifiable directement
+COLONNE_VALEUR = 1
+
+
 class PatrimoinePage(QWidget):
 
     def __init__(self):
@@ -32,7 +36,9 @@ class PatrimoinePage(QWidget):
 
         self.table = QTableWidget()
         self.table.setColumnCount(3)
-        self.table.setHorizontalHeaderLabels(["Nom", "Valeur", "Actions"])
+        self.table.setHorizontalHeaderLabels(
+            ["Nom", "Valeur ✎", "Actions"]
+        )
 
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -59,9 +65,20 @@ class PatrimoinePage(QWidget):
 
         self.setLayout(layout)
 
+        # Identifiant de chaque ligne du tableau, dans l'ordre.
+        self.identifiants = []
+
+        # Montants par identifiant, pour recalculer le total
+        # sans relire la base.
+        self.montants = {}
+
+        self.table.cellChanged.connect(self.valeur_modifiee)
+
         self.charger()
 
-
+    # =========================
+    # FORMAT
+    # =========================
 
     def formater_montant(self, valeur):
         try:
@@ -70,15 +87,15 @@ class PatrimoinePage(QWidget):
         except:
             return "0,00 $"
 
-
-
     def convertir(self, valeur):
         try:
             return float(str(valeur).replace(" ", "").replace(",", ".").replace("$", ""))
         except:
             return 0
 
-
+    # =========================
+    # AJOUT
+    # =========================
 
     def ouvrir_dialog(self):
 
@@ -112,8 +129,6 @@ class PatrimoinePage(QWidget):
 
             self.charger()
 
-
-
     def ouvrir_dialog_separateur(self):
 
         dialog = SeparateurDialog()
@@ -145,9 +160,13 @@ class PatrimoinePage(QWidget):
 
             self.charger()
 
-
+    # =========================
+    # CHARGEMENT
+    # =========================
 
     def charger(self):
+
+        self.table.blockSignals(True)
 
         conn = get_connection()
         cursor = conn.cursor()
@@ -167,12 +186,19 @@ class PatrimoinePage(QWidget):
         self.table.clearSpans()
         self.table.setRowCount(0)
 
+        self.identifiants = []
+        self.montants = {}
+
         total = 0
 
         for identifiant, nom, montant, est_separateur in resultats:
 
             row = self.table.rowCount()
             self.table.insertRow(row)
+
+            # La liste des identifiants suit exactement
+            # les lignes du tableau, separateurs compris.
+            self.identifiants.append(identifiant)
 
             if est_separateur:
 
@@ -192,21 +218,90 @@ class PatrimoinePage(QWidget):
                 continue
 
             montant = montant or 0
+
             total += montant
+
+            self.montants[identifiant] = montant
 
             item_nom = QTableWidgetItem(nom)
             item_nom.setFlags(Qt.ItemIsEnabled)
             self.table.setItem(row, 0, item_nom)
 
             item_montant = QTableWidgetItem(self.formater_montant(montant))
-            item_montant.setFlags(Qt.ItemIsEnabled)
-            self.table.setItem(row, 1, item_montant)
+            item_montant.setFlags(
+                Qt.ItemIsEnabled | Qt.ItemIsEditable
+            )
+            item_montant.setToolTip("Valeur modifiable directement")
+            self.table.setItem(row, COLONNE_VALEUR, item_montant)
 
             self.creer_actions(row, identifiant)
 
+        self.table.blockSignals(False)
+
         self.total.setText("Total : " + self.formater_montant(total))
 
+    # =========================
+    # MODIFICATION DIRECTE
+    # =========================
 
+    def valeur_modifiee(self, row, column):
+
+        if column != COLONNE_VALEUR:
+            return
+
+        item = self.table.item(row, column)
+
+        if item is None:
+            return
+
+        if row >= len(self.identifiants):
+            return
+
+        identifiant = self.identifiants[row]
+
+        nouvelle_valeur = self.convertir(item.text())
+
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            UPDATE patrimoine
+
+            SET montant = ?
+
+            WHERE id = ?
+            """,
+            (nouvelle_valeur, identifiant)
+        )
+
+        conn.commit()
+        conn.close()
+
+        self.montants[identifiant] = nouvelle_valeur
+
+        # Mise a jour sur place : le tableau n'est pas
+        # reconstruit, la saisie reste fluide.
+        self.table.blockSignals(True)
+
+        item.setText(self.formater_montant(nouvelle_valeur))
+
+        self.table.blockSignals(False)
+
+        self.rafraichir_total()
+
+    def rafraichir_total(self):
+
+        total = 0
+
+        for montant in self.montants.values():
+            total += montant
+
+        self.total.setText("Total : " + self.formater_montant(total))
+
+    # =========================
+    # ACTIONS
+    # =========================
 
     def creer_actions(self, row, identifiant):
 
@@ -238,7 +333,9 @@ class PatrimoinePage(QWidget):
         actions.setLayout(actions_layout)
         self.table.setCellWidget(row, 2, actions)
 
-
+    # =========================
+    # MONTER
+    # =========================
 
     def monter(self, identifiant):
 
@@ -259,7 +356,9 @@ class PatrimoinePage(QWidget):
         conn.close()
         self.charger()
 
-
+    # =========================
+    # DESCENDRE
+    # =========================
 
     def descendre(self, identifiant):
 
@@ -287,7 +386,9 @@ class PatrimoinePage(QWidget):
         conn.close()
         self.charger()
 
-
+    # =========================
+    # MODIFIER
+    # =========================
 
     def modifier(self, identifiant):
 
@@ -323,7 +424,7 @@ class PatrimoinePage(QWidget):
 
             return
 
-        dialog = PatrimoineEditDialog(nom, montant)
+        dialog = PatrimoineEditDialog(nom, montant, self)
 
         if dialog.exec():
 
@@ -347,7 +448,9 @@ class PatrimoinePage(QWidget):
             conn.close()
             self.charger()
 
-
+    # =========================
+    # SUPPRIMER
+    # =========================
 
     def supprimer(self, identifiant):
 
@@ -368,7 +471,9 @@ class PatrimoinePage(QWidget):
             self.reorganiser_positions()
             self.charger()
 
-
+    # =========================
+    # REORGANISER POSITIONS
+    # =========================
 
     def reorganiser_positions(self):
 
