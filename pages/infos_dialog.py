@@ -1,6 +1,7 @@
 import os
 import sys
 import shutil
+import zipfile
 
 from PySide6.QtWidgets import (
     QDialog,
@@ -15,8 +16,19 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QPixmap
 from PySide6.QtCore import Qt
 
-from database import reset_database, DATABASE_NAME
+from database import reset_database, DATABASE_NAME, DOSSIER_DONNEES
 from pages.changer_mot_passe_dialog import ChangerMotDePasseDialog
+
+
+# Fichiers du simulateur d'impot, hors de la base.
+# Ils doivent voyager avec le fichier de sauvegarde.
+FICHIERS_ANNEXES = [
+    "parametres_impot_champs.json",
+    "parametres_impot.json"
+]
+
+# Nom du dossier dans l'archive
+DOSSIER_ARCHIVE = "mon_bas_de_laine"
 
 
 
@@ -92,7 +104,7 @@ class InfosDialog(QDialog):
         # =========================
 
         version = QLabel(
-            "version 1.42"
+            "version 1.43"
         )
 
         version.setStyleSheet(
@@ -157,6 +169,7 @@ class InfosDialog(QDialog):
 
         modifications = QLabel(
             """
+• Sauvegarde complète (archive)
 • Fenêtre Prioritaire
 • Modifications colonne des onglets
 • Modifications fenêtre Login
@@ -219,6 +232,22 @@ class InfosDialog(QDialog):
 
 
     # =========================
+    # CHEMINS DES FICHIERS ANNEXES
+    # =========================
+
+    def chemin_annexe(
+        self,
+        nom
+    ):
+
+        return os.path.join(
+            DOSSIER_DONNEES,
+            nom
+        )
+
+
+
+    # =========================
     # EXPORT
     # =========================
 
@@ -229,8 +258,8 @@ class InfosDialog(QDialog):
         chemin, _ = QFileDialog.getSaveFileName(
             self,
             "Exporter les données",
-            "mon_bas_de_laine_sauvegarde.db",
-            "Base de données (*.db)"
+            "mon_bas_de_laine_sauvegarde.zip",
+            "Archive de sauvegarde (*.zip)"
         )
 
 
@@ -241,16 +270,43 @@ class InfosDialog(QDialog):
 
         try:
 
-            shutil.copyfile(
-                DATABASE_NAME,
-                chemin
-            )
+            with zipfile.ZipFile(
+                chemin,
+                "w",
+                zipfile.ZIP_DEFLATED
+            ) as archive:
+
+                # --- Base de donnees ---
+
+                archive.write(
+                    DATABASE_NAME,
+                    DOSSIER_ARCHIVE + "/" + os.path.basename(DATABASE_NAME)
+                )
+
+                # --- Fichiers du simulateur d'impot ---
+
+                for nom in FICHIERS_ANNEXES:
+
+                    fichier = self.chemin_annexe(
+                        nom
+                    )
+
+                    if os.path.exists(
+                        fichier
+                    ):
+
+                        archive.write(
+                            fichier,
+                            DOSSIER_ARCHIVE + "/" + nom
+                        )
 
 
             QMessageBox.information(
                 self,
                 "Export terminé",
-                "Les données ont été exportées avec succès."
+                "Les données ont été exportées avec succès.\n\n"
+                "L'archive contient la base de données et les\n"
+                "réglages du simulateur d'impôt."
             )
 
 
@@ -276,7 +332,7 @@ class InfosDialog(QDialog):
             self,
             "Importer des données",
             "",
-            "Base de données (*.db)"
+            "Archive de sauvegarde (*.zip)"
         )
 
 
@@ -309,18 +365,93 @@ Voulez-vous continuer ?
 
         try:
 
-            if os.path.exists(DATABASE_NAME):
+            with zipfile.ZipFile(
+                chemin,
+                "r"
+            ) as archive:
 
-                shutil.copyfile(
-                    DATABASE_NAME,
-                    DATABASE_NAME + ".backup"
+                noms = archive.namelist()
+
+                nom_base = (
+                    DOSSIER_ARCHIVE
+                    + "/"
+                    + os.path.basename(DATABASE_NAME)
                 )
 
+                if nom_base not in noms:
 
-            shutil.copyfile(
-                chemin,
-                DATABASE_NAME
-            )
+                    QMessageBox.warning(
+                        self,
+                        "Erreur",
+                        "Cette archive ne contient pas de base de données."
+                    )
+
+                    return
+
+                # --- Copie de securite ---
+
+                if os.path.exists(
+                    DATABASE_NAME
+                ):
+
+                    shutil.copyfile(
+                        DATABASE_NAME,
+                        DATABASE_NAME + ".backup"
+                    )
+
+                # --- Base de donnees ---
+
+                with archive.open(
+                    nom_base
+                ) as source:
+
+                    with open(
+                        DATABASE_NAME,
+                        "wb"
+                    ) as cible:
+
+                        shutil.copyfileobj(
+                            source,
+                            cible
+                        )
+
+                # --- Fichiers du simulateur d'impot ---
+
+                for nom in FICHIERS_ANNEXES:
+
+                    nom_archive = DOSSIER_ARCHIVE + "/" + nom
+
+                    if nom_archive in noms:
+
+                        with archive.open(
+                            nom_archive
+                        ) as source:
+
+                            with open(
+                                self.chemin_annexe(nom),
+                                "wb"
+                            ) as cible:
+
+                                shutil.copyfileobj(
+                                    source,
+                                    cible
+                                )
+
+                    else:
+
+                        # L'archive ne contient pas ce fichier :
+                        # on retire l'ancien pour eviter un melange.
+                        fichier = self.chemin_annexe(
+                            nom
+                        )
+
+                        if os.path.exists(
+                            fichier
+                        ):
+
+                            os.remove(
+                                fichier
+                            )
 
 
             QMessageBox.information(
@@ -328,6 +459,15 @@ Voulez-vous continuer ?
                 "Import terminé",
                 "Les données ont été importées.\n\n"
                 "Veuillez redémarrer le logiciel."
+            )
+
+
+        except zipfile.BadZipFile:
+
+            QMessageBox.warning(
+                self,
+                "Erreur",
+                "Ce fichier n'est pas une archive valide."
             )
 
 
@@ -389,6 +529,7 @@ Cette action va supprimer TOUTES les données de l'application.
 - Tableaux d'amortissement
 - Calculs de rendement
 - Simulateur d'impôt
+- Déductions
 - Plafonds REER / CELI
 - Acomptes provisionnels
 
