@@ -68,7 +68,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("Mon bas de laine v1.41")
-        self.setFixedSize(1400, 750)
+        self.setFixedSize(1650, 750)
 
         central = QWidget()
         self.setCentralWidget(central)
