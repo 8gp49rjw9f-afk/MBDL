@@ -420,6 +420,8 @@ class PlacementsPage(QWidget):
 
         self.montants = {}
 
+        self.identifiants = []
+
         total = 0
 
         total_initial = 0
@@ -518,6 +520,8 @@ class PlacementsPage(QWidget):
                 "actuel": actuel,
                 "maximum": maximum
             }
+
+            self.identifiants.append(identifiant)
 
             total += actuel
 
@@ -838,34 +842,14 @@ class PlacementsPage(QWidget):
     ):
 
         """
-        Retrouve l'identifiant a partir des montants
-        enregistres pour la ligne. Les tables placees dans
-        la colonne Actions portent l'identifiant dans leur
-        premiere propriete nommee.
+        Retrouve l'identifiant a partir de la position reelle
+        de la ligne dans le tableau. La liste suit exactement
+        les lignes du tableau, separateurs compris.
         """
 
-        widget = self.table.cellWidget(
-            row,
-            10
-        )
+        if 0 <= row < len(self.identifiants):
 
-        if widget is None:
-
-            return None
-
-        boutons = widget.findChildren(
-            QPushButton
-        )
-
-        for bouton in boutons:
-
-            identifiant = bouton.property(
-                "identifiant"
-            )
-
-            if identifiant is not None:
-
-                return identifiant
+            return self.identifiants[row]
 
         return None
 
