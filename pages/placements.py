@@ -25,8 +25,26 @@ from pages.placement_dialog import (
 from pages.separateur_dialog import SeparateurDialog
 
 
-# Colonne de la valeur actuelle, modifiable directement
+# Colonnes du tableau, dans l'ordre d'affichage
 COLONNE_VALEUR = 6
+COLONNE_PROFIT = 7
+COLONNE_SEPARATION = 8
+COLONNE_MAXIMUM = 9
+COLONNE_ACCOMPLI = 10
+COLONNE_ACTIONS = 11
+
+# Marge interieure des cellules Institution et Nom : c'est
+# elle qui cree le meme espace vide qu'apres la colonne Actions.
+MARGE_INSTITUTION = 40
+
+# Largeur de la colonne Actions, comme dans Patrimoine
+LARGEUR_ACTIONS = 150
+
+# Largeur de la colonne vide de separation
+LARGEUR_SEPARATION = 1
+
+# Espace entre les boutons de la colonne Actions
+ESPACE_ACTIONS = 4
 
 
 class PlacementsPage(QWidget):
@@ -60,7 +78,7 @@ class PlacementsPage(QWidget):
         self.table = QTableWidget()
 
         self.table.setColumnCount(
-            11
+            12
         )
 
         self.table.setHorizontalHeaderLabels(
@@ -72,9 +90,10 @@ class PlacementsPage(QWidget):
                 "Nom",
                 "Initial",
                 "Valeur actuelle ✎",
+                "% Profit",
+                "",
                 "Maximum",
                 "% accompli",
-                "% Profit",
                 "Actions"
             ]
         )
@@ -96,25 +115,49 @@ class PlacementsPage(QWidget):
             QHeaderView.ResizeToContents
         )
 
+        # Institution : largeur selon le contenu, plus une marge
+        # interieure pour aerer la colonne.
         header.setSectionResizeMode(
             3,
-            QHeaderView.Stretch
+            QHeaderView.ResizeToContents
         )
 
+        # Nom : il absorbe l'espace restant du tableau, ce qui
+        # supprime la bande vide a droite de la derniere colonne.
         header.setSectionResizeMode(
             4,
             QHeaderView.Stretch
         )
 
-        for i in range(5, 11):
+        for i in range(5, 12):
 
             header.setSectionResizeMode(
                 i,
                 QHeaderView.ResizeToContents
             )
 
-        self.table.setAlternatingRowColors(
-            False
+        # Colonne vide : largeur fixe, pas de contenu, elle sert
+        # seulement a separer visuellement % Profit de Maximum.
+        header.setSectionResizeMode(
+            COLONNE_SEPARATION,
+            QHeaderView.Fixed
+        )
+
+        self.table.setColumnWidth(
+            COLONNE_SEPARATION,
+            LARGEUR_SEPARATION
+        )
+
+        # Colonne Actions : largeur fixe, meme gabarit que la
+        # page Patrimoine (↑ ↓ Edit X).
+        header.setSectionResizeMode(
+            COLONNE_ACTIONS,
+            QHeaderView.Fixed
+        )
+
+        self.table.setColumnWidth(
+            COLONNE_ACTIONS,
+            LARGEUR_ACTIONS
         )
 
         layout.addWidget(
@@ -420,8 +463,6 @@ class PlacementsPage(QWidget):
 
         self.montants = {}
 
-        self.identifiants = []
-
         total = 0
 
         total_initial = 0
@@ -454,11 +495,16 @@ class PlacementsPage(QWidget):
                     row,
                     0,
                     1,
-                    10
+                    11
                 )
 
                 item = QTableWidgetItem(
                     nom
+                )
+
+                item.setData(
+                    Qt.UserRole,
+                    identifiant
                 )
 
                 item.setTextAlignment(
@@ -521,8 +567,6 @@ class PlacementsPage(QWidget):
                 "maximum": maximum
             }
 
-            self.identifiants.append(identifiant)
-
             total += actuel
 
             total_initial += initial
@@ -535,15 +579,24 @@ class PlacementsPage(QWidget):
                 nom,
                 self.formater_montant(initial),
                 self.formater_montant(actuel),
+                self.texte_profit(initial, actuel),
+                "",
                 self.formater_montant(maximum) if maximum > 0 else "aucun",
-                self.texte_progression(initial, actuel, maximum),
-                self.texte_profit(initial, actuel)
+                self.texte_progression(initial, actuel, maximum)
             ]
 
             for colonne, valeur in enumerate(valeurs):
 
                 item = QTableWidgetItem(
                     valeur
+                )
+
+                # Chaque cellule de la ligne porte l'identifiant
+                # de l'entree dans la base : la correspondance ne
+                # peut plus se decaler, meme avec des separateurs.
+                item.setData(
+                    Qt.UserRole,
+                    identifiant
                 )
 
                 if colonne != COLONNE_VALEUR:
@@ -572,7 +625,7 @@ class PlacementsPage(QWidget):
                         )
                     )
 
-                if colonne == 7 and maximum <= 0:
+                if colonne == COLONNE_MAXIMUM and maximum <= 0:
 
                     item.setBackground(
                         QColor(
@@ -634,7 +687,9 @@ class PlacementsPage(QWidget):
 
         progression = 0
 
-        if maximum > initial:
+        # Sans maximum superieur au montant initial, il n'y a
+        # pas de progression possible : on n'affiche rien.
+        if maximum > initial and maximum > 0:
 
             progression = (
                 (actuel - initial) / (maximum - initial)
@@ -673,6 +728,11 @@ class PlacementsPage(QWidget):
             0,
             0,
             0
+        )
+
+        # Meme espace entre chaque bouton : ↑ ↓ Edit X
+        actions_layout.setSpacing(
+            ESPACE_ACTIONS
         )
 
         monter = QPushButton(
@@ -757,7 +817,7 @@ class PlacementsPage(QWidget):
 
         self.table.setCellWidget(
             row,
-            10,
+            COLONNE_ACTIONS,
             actions
         )
 
@@ -784,13 +844,6 @@ class PlacementsPage(QWidget):
 
             return
 
-        nouvelle_valeur = self.convertir(
-            item.text()
-        )
-
-        # Retrouver l'identifiant de la ligne.
-        # Le tableau peut contenir des separateurs :
-        # on se fie a la position reelle, pas a l'index.
         identifiant = self.identifiant_ligne(
             row
         )
@@ -798,6 +851,10 @@ class PlacementsPage(QWidget):
         if identifiant is None:
 
             return
+
+        nouvelle_valeur = self.convertir(
+            item.text()
+        )
 
         conn = get_connection()
 
@@ -821,10 +878,17 @@ class PlacementsPage(QWidget):
 
         conn.close()
 
-        self.montants[identifiant]["actuel"] = nouvelle_valeur
+        montants = self.montants.get(
+            identifiant
+        )
 
-        # Mise a jour sur place : pas de rechargement du
-        # tableau, la saisie reste fluide.
+        if montants is not None:
+
+            montants["actuel"] = nouvelle_valeur
+
+        # La cellule est reformatee et les colonnes calculees
+        # sont mises a jour sur place : pas de rechargement,
+        # la saisie reste fluide.
         self.rafraichir_ligne(
             row,
             identifiant
@@ -842,14 +906,35 @@ class PlacementsPage(QWidget):
     ):
 
         """
-        Retrouve l'identifiant a partir de la position reelle
-        de la ligne dans le tableau. La liste suit exactement
-        les lignes du tableau, separateurs compris.
+        Retrouve l'identifiant de la base a partir de la
+        position reelle de la ligne dans le tableau. On le lit
+        dans la premiere cellule, ou il est range dans UserRole.
         """
 
-        if 0 <= row < len(self.identifiants):
+        for colonne in range(
+            self.table.columnCount()
+        ):
 
-            return self.identifiants[row]
+            item = self.table.item(
+                row,
+                colonne
+            )
+
+            if item is None:
+
+                continue
+
+            if colonne == COLONNE_SEPARATION:
+
+                continue
+
+            identifiant = item.data(
+                Qt.UserRole
+            )
+
+            if identifiant is not None:
+
+                return identifiant
 
         return None
 
@@ -892,9 +977,23 @@ class PlacementsPage(QWidget):
                 self.formater_montant(actuel)
             )
 
+        item_profit = self.table.item(
+            row,
+            COLONNE_PROFIT
+        )
+
+        if item_profit is not None:
+
+            item_profit.setText(
+                self.texte_profit(
+                    initial,
+                    actuel
+                )
+            )
+
         item_progression = self.table.item(
             row,
-            8
+            COLONNE_ACCOMPLI
         )
 
         if item_progression is not None:
@@ -904,20 +1003,6 @@ class PlacementsPage(QWidget):
                     initial,
                     actuel,
                     maximum
-                )
-            )
-
-        item_profit = self.table.item(
-            row,
-            9
-        )
-
-        if item_profit is not None:
-
-            item_profit.setText(
-                self.texte_profit(
-                    initial,
-                    actuel
                 )
             )
 
@@ -933,15 +1018,39 @@ class PlacementsPage(QWidget):
         self
     ):
 
-        total = 0
+        """
+        Recalcule les deux totaux a partir des montants
+        vraiment enregistres dans la base.
+        """
+
+        conn = get_connection()
+
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            SELECT
+            SUM(montant_initial),
+            SUM(valeur_actuelle)
+
+            FROM placements
+
+            WHERE est_separateur = 0
+            """
+        )
+
+        resultat = cursor.fetchone()
+
+        conn.close()
 
         total_initial = 0
+        total = 0
 
-        for montants in self.montants.values():
+        if resultat is not None:
 
-            total += montants["actuel"]
+            total_initial = resultat[0] or 0
 
-            total_initial += montants["initial"]
+            total = resultat[1] or 0
 
         self.total_initial.setText(
             f"Total des montants initiaux : {self.formater_montant(total_initial)}"

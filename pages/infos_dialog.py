@@ -104,7 +104,7 @@ class InfosDialog(QDialog):
         # =========================
 
         version = QLabel(
-            "version 1.43"
+            "version 1.44"
         )
 
         version.setStyleSheet(
